@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import argparse
+import re
 import sys
 from pathlib import Path
 from typing import Optional, Union
@@ -7,6 +8,15 @@ from typing import Optional, Union
 import pandas as pd
 
 PAREN_REGEX = r"[()（）]"
+KEEP_COLUMNS = [
+    "城市",
+    "站点名称",
+    "时间",
+    "PM10(ug/m3)",
+    "风速(m/s)",
+    "风向(deg)",
+    "PM2.5(ug/m3)",
+]
 
 
 def _base_dir() -> Path:
@@ -53,6 +63,32 @@ def _list_excel_files(input_dir: Path, recursive: bool) -> list[Path]:
     )
 
 
+def _normalize_column_name(name: object) -> str:
+    return re.sub(r"\s+", "", str(name)).strip()
+
+
+def _select_keep_columns(df: pd.DataFrame) -> pd.DataFrame:
+    normalized_to_original: dict[str, object] = {}
+    for col in df.columns:
+        normalized = _normalize_column_name(col)
+        normalized_to_original.setdefault(normalized, col)
+
+    missing = [
+        col
+        for col in KEEP_COLUMNS
+        if _normalize_column_name(col) not in normalized_to_original
+    ]
+    if missing:
+        raise KeyError(f"表格缺少必要列: {missing}")
+
+    selected_original = [
+        normalized_to_original[_normalize_column_name(col)] for col in KEEP_COLUMNS
+    ]
+    df_selected = df.loc[:, selected_original].copy()
+    df_selected.columns = KEEP_COLUMNS
+    return df_selected
+
+
 def _clean_dataframe(df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
     original_rows = len(df)
     if original_rows == 0:
@@ -96,6 +132,7 @@ def process_files(
             print(f"正在读取: {rel_path}", flush=True)
 
             df = pd.read_excel(file_path, sheet_name=sheet)
+            df = _select_keep_columns(df)
             df_clean, deleted_rows = _clean_dataframe(df)
 
             output_path = (output_dir / rel_path).with_suffix(".xlsx")
@@ -120,7 +157,9 @@ def process_files(
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Excel 清洗：含空白单元格或含括号（()（））的行将被整行删除。",
+        description=(
+            "Excel 清洗：仅保留指定列；含空白单元格或含括号（()（））的行将被整行删除。"
+        ),
     )
     parser.add_argument(
         "input",
@@ -175,4 +214,3 @@ def main(argv: Optional[list[str]] = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

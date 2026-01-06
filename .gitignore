@@ -1,0 +1,26 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.Python
+
+# Virtual envs
+.venv/
+venv/
+ENV/
+
+# Build artifacts
+build/
+dist/
+*.dist/
+*.build/
+*.onefile-build/
+*.exe
+*.bin
+
+# Output folders
+处理完成_Cleaned/
+data/处理完成_Cleaned/
+
+# Local test data (keep private / optional)
+data/*.xlsx
+data/*.xls

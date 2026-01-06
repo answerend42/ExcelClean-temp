@@ -1,0 +1,39 @@
+name: Build Excel Cleaner
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Build with Nuitka
+        run: python -m nuitka --standalone --onefile --assume-yes-for-downloads --enable-plugin=numpy --output-filename=ExcelCleaner --output-dir=build clean_strict.py
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExcelCleaner-${{ matrix.os }}
+          path: |
+            build/*.exe
+            build/*.bin
+          if-no-files-found: error
